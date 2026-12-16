@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -114,7 +115,7 @@ func main() {
 	order := flag.Bool("order", false, "print the expected order of each file")
 	write := flag.Bool("w", false, "rewrite each file in the expected order")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: declgraph [-tests] [-tree | -compact | -dot | -order | -w] [package] (default output: JSON)")
+		fmt.Fprintln(os.Stderr, "Usage: declgraph [-tests] [-tree | -compact | -dot | -order | -w] [package | file.go] (default output: JSON)")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -126,6 +127,20 @@ func main() {
 	if flag.NArg() == 1 {
 		pattern = flag.Arg(0)
 	}
+	// A file selects its package. -order and -w then use only that file.
+	var file string
+	if strings.HasSuffix(pattern, ".go") {
+		if _, err := os.Stat(pattern); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		file = filepath.Base(pattern)
+		pattern = filepath.Dir(pattern)
+		if !filepath.IsAbs(pattern) {
+			pattern = "./" + pattern
+		}
+		*tests = *tests || strings.HasSuffix(file, "_test.go")
+	}
 	pkg, err := loadPackage(pattern, *tests)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -134,12 +149,12 @@ func main() {
 	g := dependencies(pkg)
 	switch {
 	case *write:
-		if err := rewrite(pkg, g); err != nil {
+		if err := rewrite(pkg, g, file); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 	case *order:
-		if !writeOrder(os.Stdout, g) {
+		if !writeOrder(os.Stdout, g, file) {
 			os.Exit(1)
 		}
 	case *dot:

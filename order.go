@@ -195,12 +195,15 @@ func (g graph) order(names []string) []string {
 	return append(out, g.sort(slices.Collect(maps.Keys(free)))...)
 }
 
-// writeOrder prints the expected order of each file. It reports whether every
-// file is already in that order.
-func writeOrder(w io.Writer, g graph) bool {
+// writeOrder prints the expected order of each file, or of the file only when
+// it is not empty. It reports whether every such file is already in that order.
+func writeOrder(w io.Writer, g graph, only string) bool {
 	ok := true
 	files := g.byFile()
 	for _, file := range slices.Sorted(maps.Keys(files)) {
+		if only != "" && file != only {
+			continue
+		}
 		want := g.order(files[file])
 		status := "ok"
 		if !slices.Equal(files[file], want) {

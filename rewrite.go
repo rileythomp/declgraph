@@ -63,10 +63,13 @@ func reorder(fset *token.FileSet, file *ast.File, src []byte, lines []int) ([]by
 
 // rewrite puts the declarations of each file in the expected order. It prints
 // the path of each file that it changes.
-func rewrite(pkg *packages.Package, g graph) error {
+func rewrite(pkg *packages.Package, g graph, only string) error {
 	files := g.byFile()
 	for _, file := range pkg.Syntax {
 		path := pkg.Fset.PositionFor(file.Package, false).Filename
+		if only != "" && filepath.Base(path) != only {
+			continue
+		}
 		names := files[filepath.Base(path)]
 		want := g.order(names)
 		if slices.Equal(names, want) {

@@ -6,12 +6,13 @@ Install it:
 
     go install github.com/rileythomp/declgraph@latest
 
-Run it in a Go module, on one package:
+Run it in a Go module, on one package or on one file:
 
 - Show the order: `declgraph -order ./internal/api/locations`
 - Apply the order: `declgraph -w ./internal/api/locations`
+- One file: `declgraph -w ./internal/api/locations/logic.go`
 
-Add `-tests` to include the test files of the package.
+With a package, add `-tests` to include its test files.
 
 ## Order
 
