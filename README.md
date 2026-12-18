@@ -31,6 +31,9 @@ Directly below each type or struct are:
 - Its methods.
 - The declarations from items 7 and 8 that these use.
 
+A private function with only one user goes directly above that user, when the
+user is a member of the type, or a function that is directly above a member.
+
 ## Rules
 
 Each rule applies only when the rules above it do not decide.

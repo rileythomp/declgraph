@@ -81,6 +81,22 @@ func TestOrder(t *testing.T) {
 			},
 			[]string{"help", "A.run", "B.run", "Start"},
 		},
+		"helpers with one user go above it": {
+			graph{
+				"S":      {Kind: "struct", source: source{Line: 1}},
+				"S.A":    {Kind: "method", Receiver: new("S"), Deps: []string{"ha", "shared"}, source: source{Line: 2}},
+				"S.B":    {Kind: "method", Receiver: new("*S"), Deps: []string{"hb"}, source: source{Line: 12}},
+				"ha":     {Kind: "function", Visibility: "private", Deps: []string{"S.C"}, source: source{Line: 4}},
+				"hb":     {Kind: "function", Visibility: "private", Deps: []string{"deep", "hb"}, source: source{Line: 5}},
+				"deep":   {Kind: "function", Visibility: "private", source: source{Line: 6}},
+				"shared": {Kind: "function", Visibility: "private", source: source{Line: 7}},
+				"NewS":   {Kind: "function", Visibility: "public", Results: []string{"S"}, source: source{Line: 8}},
+				"f":      {Kind: "function", Deps: []string{"ext"}, source: source{Line: 9}},
+				"ext":    {Kind: "function", Visibility: "private", source: source{Line: 10}},
+				"S.C":    {Kind: "method", Receiver: new("S"), Deps: []string{"shared"}, source: source{Line: 11}},
+			},
+			[]string{"S", "NewS", "shared", "S.C", "ha", "S.A", "deep", "hb", "S.B", "ext", "f"},
+		},
 		"members follow a group": {
 			graph{
 				"A":    {Kind: "struct", source: source{Line: 2, Group: group}},
