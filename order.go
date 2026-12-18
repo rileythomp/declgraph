@@ -149,6 +149,66 @@ func (n node) owner() string {
 	return name
 }
 
+// users returns, for each name, the other names in g that use it.
+func (g graph) users() map[string][]string {
+	users := make(map[string][]string)
+	for _, name := range slices.Sorted(maps.Keys(g)) {
+		for _, dep := range g[name].Deps {
+			if dep != name && !slices.Contains(users[dep], name) {
+				users[dep] = append(users[dep], name)
+			}
+		}
+	}
+	return users
+}
+
+// sortAbove sorts names as sort does, but puts each name in above directly
+// above the name that it maps to. The names that are directly above a name
+// count as part of it, so it goes after the names that they use.
+func (g graph) sortAbove(names []string, above map[string]string) []string {
+	// top returns the name that is not in above that name is directly above.
+	top := func(name string) string {
+		for {
+			user, ok := above[name]
+			if !ok {
+				return name
+			}
+			name = user
+		}
+	}
+	merged := make(graph)
+	children := make(map[string][]string)
+	for _, name := range names {
+		if user, ok := above[name]; ok {
+			children[user] = append(children[user], name)
+		} else {
+			merged[name] = g[name]
+		}
+	}
+	for _, name := range names {
+		if _, ok := above[name]; !ok {
+			continue
+		}
+		t := top(name)
+		n := merged[t]
+		n.Deps = append(slices.Clip(n.Deps), g[name].Deps...)
+		merged[t] = n
+	}
+
+	var out []string
+	var add func(name string)
+	add = func(name string) {
+		for _, child := range g.sort(children[name]) {
+			add(child)
+		}
+		out = append(out, name)
+	}
+	for _, name := range merged.sort(slices.Collect(maps.Keys(merged))) {
+		add(name)
+	}
+	return out
+}
+
 // order returns the names of one file in the expected order. Values and types
 // come first. A type is followed by the public functions that return it, by
 // its methods, and by the functions that these use. Other functions, and
@@ -171,21 +231,33 @@ func (g graph) order(names []string) []string {
 		}
 	}
 
+	users := g.users()
 	var out, pending []string
 	values = g.sort(values)
 	for i, name := range values {
 		out = append(out, name)
-		// The members of a type take the free functions that they use.
+		// The members of a type take the free functions that they use. A
+		// private function with one user goes directly above that user, when
+		// the user is a member or a function that is already directly above a
+		// member.
 		block := members[name]
+		above := make(map[string]string)
 		for j := 0; j < len(block); j++ {
-			for _, dep := range g[block[j]].Deps {
-				if free[dep] {
-					delete(free, dep)
-					block = append(block, dep)
+			user := block[j]
+			for _, dep := range g[user].Deps {
+				if !free[dep] {
+					continue
+				}
+				delete(free, dep)
+				block = append(block, dep)
+				_, inline := above[user]
+				if g[dep].Kind == "function" && g[dep].Visibility == "private" &&
+					slices.Equal(users[dep], []string{user}) && (inline || slices.Contains(members[name], user)) {
+					above[dep] = user
 				}
 			}
 		}
-		pending = append(pending, g.sort(block)...)
+		pending = append(pending, g.sortAbove(block, above)...)
 		// The members of a type in a group go after the group.
 		if i+1 == len(values) || g[values[i+1]].block() != g[name].block() {
 			out = append(out, pending...)
